@@ -1,6 +1,6 @@
 import { DataAPIClient } from "@datastax/astra-db-ts";
-import { PuppeteerWebBaseLoader } from "@langchain/community/document_loaders/web/puppeteer";
 import OpenAI from "openai";
+import puppeteer from "puppeteer";
 
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import "dotenv/config";
@@ -69,20 +69,14 @@ const loadData = async () => {
 }
 
 const scrapePage = async (url: string) => {
-    const loader = new PuppeteerWebBaseLoader(url, {
-        launchOptions: {
-            headless: true,
-        },
-        gotoOptions: {
-            waitUntil: "domcontentloaded"
-        },
-        evaluate:async (page, browser) => {
-            const result = await page.evaluate(() => (document.body.innerText));
-            await browser.close();
-            return result;
-        }
-    })
-    return (await loader.scrape())?.replace(/<[^>]*>/gm, "");
+    const browser = await puppeteer.launch({ headless: true });
+    try {
+        const page = await browser.newPage();
+        await page.goto(url, { waitUntil: "domcontentloaded" });
+        return await page.evaluate(() => document.body.innerText);
+    } finally {
+        await browser.close();
+    }
 }
 
 createCollection().then(() => loadData()) 
